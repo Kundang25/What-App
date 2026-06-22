@@ -1,0 +1,276 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  BUSINESS_OWNER
+  STAFF_MEMBER
+}
+
+enum StaffRole {
+  ADMIN
+  SALES
+  SUPPORT
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  INTERESTED
+  FOLLOW_UP
+  CONVERTED
+  LOST
+}
+
+enum LeadSource {
+  WEBSITE
+  WHATSAPP
+  INSTAGRAM
+  FACEBOOK
+  MANUAL
+}
+
+enum SubscriptionPlan {
+  FREE
+  STARTER
+  GROWTH
+  ENTERPRISE
+}
+
+enum AiTone {
+  PROFESSIONAL
+  FRIENDLY
+  SALES_FOCUSED
+  FORMAL
+}
+
+enum ChatChannel {
+  WEBSITE
+  WHATSAPP
+}
+
+enum DocumentStatus {
+  PENDING
+  PROCESSING
+  INDEXED
+  FAILED
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  passwordHash  String?
+  name          String?
+  role          UserRole  @default(BUSINESS_OWNER)
+  emailVerified Boolean   @default(false)
+  otpCode       String?
+  otpExpiresAt  DateTime?
+  googleId      String?   @unique
+  businessId    String?
+  business      Business? @relation(fields: [businessId], references: [id])
+  employee      Employee?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  auditLogs AuditLog[]
+}
+
+model Business {
+  id              String           @id @default(cuid())
+  name            String
+  industry        String?
+  address         String?
+  website         String?
+  description     String?
+  services        String?
+  products        String?
+  contactEmail    String?
+  contactPhone    String?
+  officeHours     String?
+  pricing         String?
+  onboardingStep  Int              @default(1)
+  onboardingDone  Boolean          @default(false)
+  aiTone          AiTone           @default(PROFESSIONAL)
+  aiSystemPrompt  String?
+  whatsappEnabled Boolean          @default(false)
+  websiteEnabled  Boolean          @default(true)
+  whatsappPhoneId String?
+  plan            SubscriptionPlan @default(FREE)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  users        User[]
+  employees    Employee[]
+  documents    Document[]
+  faqs         Faq[]
+  chats        Chat[]
+  leads        Lead[]
+  appointments Appointment[]
+  feedback     Feedback[]
+  usageLogs    UsageLog[]
+  subscription Subscription?
+}
+
+model Employee {
+  id         String    @id @default(cuid())
+  businessId String
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  userId     String    @unique
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  staffRole  StaffRole @default(SALES)
+  createdAt  DateTime  @default(now())
+}
+
+model Document {
+  id           String         @id @default(cuid())
+  businessId   String
+  business     Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  filename     String
+  originalName String
+  mimeType     String
+  sizeBytes    Int
+  storagePath  String
+  status       DocumentStatus @default(PENDING)
+  chunkCount   Int            @default(0)
+  version      Int            @default(1)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  chunks KnowledgeChunk[]
+}
+
+model KnowledgeChunk {
+  id         String   @id @default(cuid())
+  documentId String
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  businessId String
+  content    String
+  chunkIndex Int
+  vectorId   String?
+  createdAt  DateTime @default(now())
+}
+
+model Faq {
+  id         String   @id @default(cuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  question   String
+  answer     String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model Chat {
+  id         String      @id @default(cuid())
+  businessId String
+  business   Business    @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  sessionId  String
+  channel    ChatChannel
+  visitorName  String?
+  visitorPhone String?
+  visitorEmail String?
+  leadId     String?
+  lead       Lead?       @relation(fields: [leadId], references: [id])
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  messages Message[]
+
+  @@unique([businessId, sessionId])
+  @@index([businessId])
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  chatId    String
+  chat      Chat     @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  role      String
+  content   String
+  tokens    Int?
+  createdAt DateTime @default(now())
+
+  @@index([chatId])
+}
+
+model Lead {
+  id         String     @id @default(cuid())
+  businessId String
+  business   Business   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  name       String?
+  phone      String?
+  email      String?
+  interest   String?
+  source     LeadSource @default(WEBSITE)
+  status     LeadStatus @default(NEW)
+  notes      String?
+  tags       String[]   @default([])
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  chats Chat[]
+
+  @@index([businessId, status])
+}
+
+model Appointment {
+  id          String   @id @default(cuid())
+  businessId  String
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  leadId      String?
+  title       String
+  scheduledAt DateTime
+  durationMin Int      @default(30)
+  notes       String?
+  createdAt   DateTime @default(now())
+}
+
+model Subscription {
+  id           String           @id @default(cuid())
+  businessId   String           @unique
+  business     Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  plan         SubscriptionPlan @default(FREE)
+  renewalDate  DateTime?
+  messageLimit Int              @default(500)
+  messagesUsed Int              @default(0)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+}
+
+model Feedback {
+  id         String   @id @default(cuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  chatId     String?
+  rating     Int
+  comment    String?
+  createdAt  DateTime @default(now())
+}
+
+model UsageLog {
+  id         String   @id @default(cuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  type       String
+  count      Int      @default(1)
+  tokens     Int?
+  createdAt  DateTime @default(now())
+
+  @@index([businessId, createdAt])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  action    String
+  entity    String?
+  entityId  String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+}

@@ -1,0 +1,23 @@
+{
+  "name": "aistaff",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI Operating System for Small Businesses",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev -w @aistaff/api\" \"npm run dev -w @aistaff/web\"",
+    "dev:api": "npm run dev -w @aistaff/api",
+    "dev:web": "npm run dev -w @aistaff/web",
+    "build": "npm run build -w @aistaff/shared && npm run build -w @aistaff/api && npm run build -w @aistaff/web",
+    "db:generate": "npm run db:generate -w @aistaff/api",
+    "db:migrate": "npm run db:migrate -w @aistaff/api",
+    "db:push": "npm run db:push -w @aistaff/api",
+    "db:studio": "npm run db:studio -w @aistaff/api"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
